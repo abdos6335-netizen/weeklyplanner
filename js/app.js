@@ -77,6 +77,9 @@ const S = {
   personalBudgets: [],
   meetings: [],
   goals: [],
+  courses: [],
+  fitnessEntries: [],
+  personalView: 'courses',
   expandedGoalId: null,
   requirements: [],
   projectPanel: null,
@@ -284,7 +287,9 @@ function onAuth(user) {
   S.unsubs.push(S.store.watch('personalExpenses', (docs) => { S.personalExpenses = docs; if (S.section === 'finance' || S.section === 'dashboard' || S.section === 'today') render(); }));
   S.unsubs.push(S.store.watch('personalBudgets', (docs) => { S.personalBudgets = docs; if (S.section === 'finance') render(); }));
   S.unsubs.push(S.store.watch('meetings', (docs) => { S.meetings = docs; if (S.section === 'meetings' || S.section === 'dashboard' || S.section === 'today') render(); }));
-  S.unsubs.push(S.store.watch('goals', (docs) => { S.goals = docs; if (S.section === 'goals') render(); }));
+  S.unsubs.push(S.store.watch('goals', (docs) => { S.goals = docs; if (S.section === 'personal' && S.personalView === 'goals') render(); }));
+  S.unsubs.push(S.store.watch('courses', (docs) => { S.courses = docs; if (S.section === 'personal' && S.personalView === 'courses') render(); }));
+  S.unsubs.push(S.store.watch('fitnessEntries', (docs) => { S.fitnessEntries = docs; if (S.section === 'personal' && S.personalView === 'fitness') render(); }));
   S.unsubs.push(S.store.watch('requirements', (docs) => { S.requirements = docs; if (S.section === 'projects') render(); }));
   if (S.store.onStatus) S.unsubs.push(S.store.onStatus((status) => { S.syncStatus = status; const el = $('#sync-indicator'); if (el) { el.textContent = status.message || status.state; el.dataset.state = status.state; } }));
   S.unsubs.push(initShare({ store: S.store, toast, rerender: render, isActive: () => S.section === 'sharing' || S.section === 'today', progressOf: projectProgressData, doneColor: () => S.settings.theme.done === 'orange' ? (effectiveMode(S.settings.theme) === 'dark' ? '#f0a35c' : '#e58a32') : (effectiveMode(S.settings.theme) === 'dark' ? '#5fd3a0' : '#1f9c70'), openItem: openShareItem }));
@@ -409,7 +414,7 @@ function navPreview(id) {
  return '';
 }
 
-const NAV_ICON = { today: 'today', tasks: 'tasks', projects: 'projects', finance: 'finance', meetings: 'meetings', dashboard: 'dashboard' };
+const NAV_ICON = { today: 'today', tasks: 'tasks', projects: 'projects', finance: 'finance', meetings: 'meetings', dashboard: 'dashboard', personal: 'user' };
 
 function sidebarData() {
   const today = D.todayISO();
@@ -425,7 +430,7 @@ function sidebarData() {
 }
 
 function railHtml(sec) {
-  const items = [['today', 'nav_today'], ['tasks', 'nav_tasks'], ['projects', 'nav_projects'], ['finance', 'nav_finance'], ['meetings', 'nav_meetings'], ['dashboard', 'nav_dashboard']];
+  const items = [['today', 'nav_today'], ['tasks', 'nav_tasks'], ['projects', 'nav_projects'], ['finance', 'nav_finance'], ['meetings', 'nav_meetings'], ['dashboard', 'nav_dashboard'], ['personal', 'nav_personal']];
   return `<aside class="rail-col" aria-label="main">
     <div class="rail-pill grow">
       <nav class="rail-dark">
@@ -470,6 +475,7 @@ function sidebarHtml(sec) {
       ${item('finance', t('nav_finance'), 'finance')}
       ${item('meetings', t('nav_meetings'), 'meetings', d.upcoming)}
       ${item('dashboard', t('nav_dashboard'), 'dashboard')}
+      ${item('personal', L('شخصي', 'Personal'), 'user')}
       ${item('sharing', L('المشاركة', 'Sharing'), 'user')}
       <hr class="sb-rule">
       <h3 class="sb-label">${L('الحالة', 'Status')}</h3>
@@ -480,8 +486,7 @@ function sidebarHtml(sec) {
       <h3 class="sb-label">${L('السجل', 'History')}</h3>
       ${item('projects', L('آخر ما عدّلته', 'Recently edited'), 'recent', undefined, 'nav-recent')}
       ${item('projects', L('الأرشيف', 'Archive'), 'archive', d.archived, 'sb-archive')}
-      <hr class="sb-rule"><h3 class="sb-label">${L('شخصي', 'Personal')}</h3>
-      ${item('goals', L('الأهداف الشخصية', 'Personal goals'), 'target', S.goals.filter(g => Number(g.total) > goalCollected(g)).length)}
+      
     </div>
     <div class="sb-docs">
       <div class="sb-docs-head"><h3 class="sb-label">${L('المشاريع', 'Projects')}</h3><button class="sb-plus" data-action="new-project" aria-label="${t('new_project')}">${icon('plus', 16)}</button></div>
@@ -494,7 +499,7 @@ function shell() {
   const sec = S.section;
   const rtl = dir() === 'rtl';
   const nav = navList();
-  const title = sec === 'settings' ? t('settings') : sec === 'tasks' ? t('tasks_title') : sec === 'sharing' ? L('المشاركة', 'Sharing') : sec === 'goals' ? L('الأهداف الشخصية', 'Personal goals') : t('nav_' + sec);
+  const title = sec === 'settings' ? t('settings') : sec === 'tasks' ? t('tasks_title') : sec === 'sharing' ? L('المشاركة', 'Sharing') : sec === 'personal' ? L('شخصي', 'Personal') : t('nav_' + sec);
   const subs = {
     today: D.fmt(D.todayISO(), locale(), { weekday: 'long', day: 'numeric', month: 'long' }),
     tasks: L('مهامك على مدار الأسبوع', 'Your tasks across the week'),
@@ -504,9 +509,9 @@ function shell() {
     dashboard: L('ملخص يومك ومتابعتك', 'Your day at a glance'),
     settings: L('المظهر والحساب وهوية التقارير', 'Appearance, account and report identity'),
     sharing: L('من يرى أي مشروع وما الذي يراه', 'Who sees which project, and what'),
-    goals: L('متابعة أهدافك الشخصية بعيدًا عن مشروعات العمل ومالياتها', 'Track personal goals separately from work projects and finance'),
+    personal: L('الكورسات والرياضة والأهداف والمصروف الشخصي', 'Courses, fitness, personal goals and expenses'),
   };
-  const content = sec === 'today' ? renderToday() : sec === 'dashboard' ? renderDashboard() : sec === 'tasks' ? renderTasks() : sec === 'settings' ? renderSettings() : sec === 'projects' ? renderProjects() : sec === 'finance' ? renderFinance() : sec === 'meetings' ? renderMeetings() : sec === 'sharing' ? renderSharing() : sec === 'goals' ? renderGoals() : renderTasks();
+  const content = sec === 'today' ? renderToday() : sec === 'dashboard' ? renderDashboard() : sec === 'tasks' ? renderTasks() : sec === 'settings' ? renderSettings() : sec === 'projects' ? renderProjects() : sec === 'finance' ? renderFinance() : sec === 'meetings' ? renderMeetings() : sec === 'sharing' ? renderSharing() : sec === 'personal' ? renderPersonalHub() : renderTasks();
   const animatePage = S.animateNextRender;
   S.animateNextRender = false;
   const tabs = [['today', 'nav_today'], ['projects', 'nav_projects'], ['finance', 'nav_finance']];
@@ -532,6 +537,7 @@ function shell() {
         <button class="tab ${sec === id ? 'on' : ''}" data-action="nav" data-section="${id}" aria-label="${t(key)}">
           ${icon(NAV_ICON[id], 22, sec === id)}<span>${t(key)}</span>
         </button>`).join('')}
+      <button class="tab ${sec === 'personal' ? 'on' : ''}" data-action="nav" data-section="personal" aria-label="${L('شخصي','Personal')}">${icon('user', 22, sec === 'personal')}<span>${L('شخصي','Personal')}</span></button>
       <button class="tab ${['tasks', 'meetings', 'dashboard', 'sharing', 'settings'].includes(sec) ? 'on' : ''}" data-action="open-more" aria-label="${L('المزيد', 'More')}">${icon('more', 22, ['tasks', 'meetings', 'dashboard', 'sharing', 'settings'].includes(sec))}<span>${L('المزيد', 'More')}</span></button>
     </nav>
     ${sec === 'tasks' ? `<button class="fab" data-action="add" aria-label="${t('new_task')}">${icon('plus', 26)}<span>${t('new_task')}</span></button>` : sec === 'projects' ? (S.activeProjectId ? `<button class="fab" data-action="scroll-deliverable-form" aria-label="${t('add_deliverable')}">${icon('plus', 26)}<span>${t('add_deliverable')}</span></button>` : `<button class="fab" data-action="new-project" aria-label="${t('new_project')}">${icon('plus', 26)}<span>${t('new_project')}</span></button>`) : ''}
@@ -2077,8 +2083,7 @@ function renderFinance() {
   const summaryExpanded = S.expandedFinanceSummary;
   const entries=[...S.financeEntries].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const projectCards = S.projects.filter(p=>!p.archivedAt).sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));
-  return `<div class="finance-switch"><button class="btn ${S.financeView==='projects'?'primary':''}" data-action="finance-view" data-val="projects">ماليات المشروعات</button><button class="btn ${S.financeView==='personal'?'primary':''}" data-action="finance-view" data-val="personal">المصروف الشخصي</button></div>
-  <section class="card glass finance-overview ${summaryExpanded?'is-expanded':''}"><button class="finance-project-summary" data-action="toggle-finance-summary" aria-expanded="${summaryExpanded}"><strong>ملخص ماليات كل المشروعات</strong><span>${summaryExpanded?'−':'+'}</span></button><div class="finance-overview-details">
+  return `<section class="card glass finance-overview ${summaryExpanded?'is-expanded':''}"><button class="finance-project-summary" data-action="toggle-finance-summary" aria-expanded="${summaryExpanded}"><strong>ملخص ماليات كل المشروعات</strong><span>${summaryExpanded?'−':'+'}</span></button><div class="finance-overview-details">
     <div class="stats-grid"><div class="card glass stat"><span>${t('contracts_total')}</span><strong>${money(contracts)} ${t('currency')}</strong></div><div class="card glass stat"><span>${t('collected')}</span><strong>${money(totalIncome)} ${t('currency')}</strong></div><div class="card glass stat"><span>${t('expenses')}</span><strong>${money(totalExpense)} ${t('currency')}</strong></div><div class="card glass stat"><span>صافي الربح</span><strong class="${totalNet<0?'negative':'positive'}">${totalNet<0?'−':''}${money(Math.abs(totalNet))} ${t('currency')}</strong></div></div>
     <div class="finance-overview-ratios"><div><span>نسبة التحصيل الإجمالية</span><strong>${collectionPct === null ? '—' : Math.round(collectionPct) + '%'}</strong></div><div><span>هامش صافي الربح الإجمالي</span><strong>${profitPct === null ? '—' : Math.round(profitPct) + '%'}</strong></div></div>
   </div></section>
@@ -2110,7 +2115,7 @@ function renderPersonalExpenses() {
   const categoryTotals = expenseRows.reduce((acc,x)=>{const key=(x.category||'أخرى').trim()||'أخرى';acc[key]=(acc[key]||0)+Number(x.amount||0);return acc;},{});
   const categoryRows = Object.entries(categoryTotals).sort((a,b)=>b[1]-a[1]);
   const personalCategories = ['سكن وفواتير','مواصلات','طعام ومشروبات','مشتريات البيت','صحة','تعليم','ترفيه','ملابس','التزامات وديون','أخرى'];
-  return `<div class="finance-switch"><button class="btn" data-action="finance-view" data-val="projects">ماليات المشروعات</button><button class="btn primary" data-action="finance-view" data-val="personal">الماليات الشخصية</button></div>
+  return `
   <section class="card glass">
     <div class="dhead"><h2>ميزانية الشهر</h2><input class="input compact" id="expense-month" type="month" value="${esc(month)}" aria-label="الشهر"></div>
     <form data-action="save-personal-budget" class="entry-form">
@@ -2790,6 +2795,9 @@ async function onClick(e) {
       render(); break;
     }
     case 'sb-group': { const id = el.dataset.id; if (S.sbClosed.has(id)) S.sbClosed.delete(id); else S.sbClosed.add(id); try { localStorage.setItem('wp1:sb-closed', JSON.stringify([...S.sbClosed])); } catch {} el.closest('.sb-group')?.classList.toggle('closed', S.sbClosed.has(id)); el.setAttribute('aria-expanded', String(!S.sbClosed.has(id))); const ic = el.querySelector('.ic'); if (ic) { ic.classList.remove('ph-folder', 'ph-folder-open'); ic.classList.add(S.sbClosed.has(id) ? 'ph-folder' : 'ph-folder-open'); } break; }
+    case 'personal-view': S.personalView=v; render(); window.scrollTo(0,0); break;
+    case 'course-lesson-toggle': { const course=S.courses.find(x=>x.id===el.dataset.id); if(course){const lesson=(course.lessons||[]).find(x=>x.id===el.dataset.lesson);if(lesson)await S.store.save('courses',{...course,lessons:course.lessons.map(x=>x.id===lesson.id?{...x,done:el.checked,completedAt:el.checked?Date.now():null}:x),updatedAt:Date.now()});} break; }
+    case 'fitness-delete': if(confirm(L('حذف سجل التمرين؟','Delete this workout entry?'))) await S.store.remove('fitnessEntries',el.dataset.id); break;
     case 'goal-expand': S.expandedGoalId=S.expandedGoalId===el.dataset.id?null:el.dataset.id; render(); break;
     case 'goal-payment-open': S.expandedGoalId=el.dataset.id; render(); setTimeout(()=>document.querySelector('.goal-inline-form[data-action="add-goal-payment"] input[name="amount"]')?.focus(),0); break;
     case 'goal-payment-delete': { const g=S.goals.find(x=>x.id===el.dataset.id); if(g&&confirm(L('حذف الدفعة؟ سيتم تحديث إجمالي التجميع.','Delete this payment? The collected total will be recalculated.'))){await S.store.save('goals',{...g,payments:(g.payments||[]).filter(p=>p.id!==el.dataset.payment),updatedAt:Date.now()});} break; }
@@ -3045,7 +3053,7 @@ async function onClick(e) {
 
 
 async function onSubmit(e) {
-const el = e.target.closest('form[data-action]'); if (!el) return; const a = el.dataset.action; if (!['save-project','add-requirement','add-deliverable','add-finance','save-personal-budget','add-personal-expense','edit-personal-expense','auth-email','save-meeting','update-meeting','add-installment','save-project-followup','save-goal','save-goal-details','add-goal-payment','add-goal-phase','edit-goal-payment'].includes(a)) return; e.preventDefault(); if (!el.reportValidity()) return; const submitBtn=el.querySelector('[type=submit]'); if(submitBtn?.disabled)return; if(submitBtn){submitBtn.disabled=true;submitBtn.dataset.oldText=submitBtn.textContent;submitBtn.textContent='جارٍ الحفظ…';} try {
+const el = e.target.closest('form[data-action]'); if (!el) return; const a = el.dataset.action; if (!['save-project','add-requirement','add-deliverable','add-finance','save-personal-budget','add-personal-expense','edit-personal-expense','auth-email','save-meeting','update-meeting','add-installment','save-project-followup','save-goal','save-goal-details','add-goal-payment','add-goal-phase','edit-goal-payment','save-course','add-fitness-entry'].includes(a)) return; e.preventDefault(); if (!el.reportValidity()) return; const submitBtn=el.querySelector('[type=submit]'); if(submitBtn?.disabled)return; if(submitBtn){submitBtn.disabled=true;submitBtn.dataset.oldText=submitBtn.textContent;submitBtn.textContent='جارٍ الحفظ…';} try {
     if (a === 'auth-email') { const email=$('#auth-email').value.trim(), password=$('#auth-password').value; if(S.authMode==='signup') await S.store.signUpEmail(email,password); else await S.store.signInEmail(email,password); toast(S.authMode==='signup'?'تم إنشاء الحساب.':'تم تسجيل الدخول.'); }
     else if (a === 'save-project') { const old=S.projects.find(x=>x.id===el.dataset.id); const p={ id:old?.id||uid(), name:$('#p-name').value.trim(), type:$('#p-type').value, status:$('#p-status').value, client:$('#p-client').value.trim(), location:$('#p-location').value.trim(), contractValue:Number($('#p-contract').value)||0, revisionsIncluded:($('#p-revs')?.value===''||!$('#p-revs'))?(old?.revisionsIncluded??null):Math.max(0,Math.floor(Number($('#p-revs').value)||0)), startDate:$('#p-start').value||null, endDate:$('#p-end').value||null, notes:$('#p-notes').value.trim(), workScope:[...el.querySelectorAll('[name="p-scope"]:checked')].map(x=>x.value), archivedAt:old?.archivedAt||null, installments:Array.isArray(old?.installments)?old.installments:[], followUpDate:old?.followUpDate||null, followUpNote:old?.followUpNote||'', createdAt:old?.createdAt||Date.now(), updatedAt:Date.now() }; const duplicate=S.projects.find(x=>x.id!==p.id&&x.name.trim().toLocaleLowerCase()===p.name.trim().toLocaleLowerCase());
       if(duplicate) {
@@ -3091,6 +3099,8 @@ const el = e.target.closest('form[data-action]'); if (!el) return; const a = el.
       el.reset(); $('#meeting-date').value=D.todayISO(); render();
       if(autoProcess){try{await transcribeMeetingAudio(savedMeeting.id);await generateMeetingMinutes(savedMeeting.id);}catch(processError){toast('تم حفظ الاجتماع والتسجيل، لكن تعذر إكمال التفريغ أو إعداد المحضر: '+(processError.message||processError));}}
     }
+    else if (a === 'save-course') { const name=el.elements.name.value.trim(),count=Math.max(1,Math.floor(Number(el.elements.count.value)||0)),minutes=Math.max(1,Math.floor(Number(el.elements.minutes.value)||0)),start=el.elements.startDate.value||D.todayISO(),mode=el.elements.planType.value,days=mode==='weekly2'?2:mode==='weekly3'?3:1,target=el.elements.targetDate.value||''; if(!name||count<1||minutes<1)throw new Error(L('راجع اسم الكورس وعدد المحاضرات ومدتها.','Check the course name, lecture count and duration.')); const lessons=buildCoursePlan({count,minutes,start,mode,days,target}); const course={id:uid(),name,lectureCount:count,lectureMinutes:minutes,startDate:start,planType:mode,daysPerWeek:days,targetDate:target||null,lessons,createdAt:Date.now(),updatedAt:Date.now()}; await S.store.save('courses',course); el.reset(); render(); toast(L('تمت إضافة الكورس وإنشاء خطته.','Course added and study plan created.')); }
+    else if (a === 'add-fitness-entry') { const entry={id:uid(),activity:el.elements.activity.value.trim(),duration:Math.max(1,Number(el.elements.duration.value)||0),date:el.elements.date.value||D.todayISO(),notes:el.elements.notes.value.trim(),createdAt:Date.now()}; if(!entry.activity||entry.duration<1)throw new Error(L('أدخل نوع النشاط ومدته.','Enter an activity and duration.')); await S.store.save('fitnessEntries',entry); el.reset(); render(); toast(L('تم تسجيل النشاط الرياضي.','Workout logged.')); }
     else if (a === 'save-goal') { const name=el.elements.name.value.trim(),total=Number(el.elements.total.value); if(!name||!Number.isFinite(total)||total<=0)throw new Error(L('أدخل اسمًا وسعرًا صحيحًا.','Enter a valid name and total amount.')); const goal={id:uid(),name,total,payments:[],phases:[],targetDate:null,createdAt:Date.now(),updatedAt:Date.now()}; await S.store.save('goals',goal); S.expandedGoalId=null; el.reset(); toast(L('تمت إضافة الهدف.','Goal added.')); render(); }
     else if (a === 'save-goal-details') { const old=S.goals.find(g=>g.id===el.dataset.id); if(!old)throw new Error(L('الهدف غير موجود.','Goal not found.')); const name=el.elements.name.value.trim(),total=Number(el.elements.total.value); if(!name||!Number.isFinite(total)||total<=0)throw new Error(L('أدخل اسمًا وسعرًا صحيحًا.','Enter a valid name and total amount.')); await S.store.save('goals',{...old,name,total,targetDate:el.elements.targetDate.value||null,updatedAt:Date.now()}); toast(L('تم تحديث الهدف.','Goal updated.')); }
     else if (a === 'add-goal-payment') { const g=S.goals.find(x=>x.id===el.dataset.id),amount=Number(el.elements.amount.value),date=el.elements.date.value||D.todayISO(); if(!g||!Number.isFinite(amount)||amount<=0)throw new Error(L('أدخل مبلغ دفعة صحيحًا.','Enter a valid payment amount.')); await S.store.save('goals',{...g,payments:[...(g.payments||[]),{id:uid(),amount,date,createdAt:Date.now()}],updatedAt:Date.now()}); S.expandedGoalId=g.id; toast(L('تم تسجيل الدفعة.','Payment recorded.')); render(); }
