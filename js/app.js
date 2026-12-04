@@ -284,8 +284,8 @@ function onAuth(user) {
   S.unsubs.push(S.store.watch('projects', (docs) => { S.projects = docs; if (S.section === 'projects' || S.section === 'finance' || S.section === 'dashboard' || S.section === 'today') render(); }));
   S.unsubs.push(S.store.watch('deliverables', (docs) => { S.deliverables = docs; if (S.section === 'projects' || S.section === 'dashboard' || S.section === 'today') render(); }));
   S.unsubs.push(S.store.watch('financeEntries', (docs) => { S.financeEntries = docs; if (S.section === 'finance' || S.section === 'projects' || S.section === 'dashboard' || S.section === 'today') render(); }));
-  S.unsubs.push(S.store.watch('personalExpenses', (docs) => { S.personalExpenses = docs; if (S.section === 'finance' || S.section === 'dashboard' || S.section === 'today') render(); }));
-  S.unsubs.push(S.store.watch('personalBudgets', (docs) => { S.personalBudgets = docs; if (S.section === 'finance') render(); }));
+  S.unsubs.push(S.store.watch('personalExpenses', (docs) => { S.personalExpenses = docs; if ((S.section === 'personal' && S.personalView === 'expenses') || S.section === 'dashboard' || S.section === 'today') render(); }));
+  S.unsubs.push(S.store.watch('personalBudgets', (docs) => { S.personalBudgets = docs; if (S.section === 'personal' && S.personalView === 'expenses') render(); }));
   S.unsubs.push(S.store.watch('meetings', (docs) => { S.meetings = docs; if (S.section === 'meetings' || S.section === 'dashboard' || S.section === 'today') render(); }));
   S.unsubs.push(S.store.watch('goals', (docs) => { S.goals = docs; if (S.section === 'personal' && S.personalView === 'goals') render(); }));
   S.unsubs.push(S.store.watch('courses', (docs) => { S.courses = docs; if (S.section === 'personal' && S.personalView === 'courses') render(); }));
@@ -2071,7 +2071,6 @@ function momSummary(m, p) {
 }
 
 function renderFinance() {
-  if (S.financeView === 'personal') return renderPersonalExpenses();
   const projectIds = new Set(S.projects.map(p => p.id));
   const projectEntries = S.financeEntries.filter(x => projectIds.has(x.projectId));
   const totalIncome = projectEntries.filter(x => x.kind === 'income').reduce((n,x) => n + Math.max(0,Number(x.amount)||0),0);
@@ -2316,6 +2315,42 @@ function goalForecast(goal) {
   if(remaining>0&&goal.targetDate){const now=new Date(D.todayISO()+'T00:00:00Z'),target=new Date(goal.targetDate+'T00:00:00Z'),days=Math.max(1,Math.ceil((target-now)/86400000)),weekly=remaining/(days/7),monthly=remaining/(days/30.4375);targetNeed=days<=45?L('محتاج ','Need ')+goalMoney(weekly)+L(' في الأسبوع للوصول للموعد المستهدف',' per week to meet your target date'):L('محتاج ','Need ')+goalMoney(monthly)+L(' في الشهر للوصول للموعد المستهدف',' per month to meet your target date');}
   return {total,collected,remaining,percent:total>0?Math.min(100,collected/total*100):0,forecast,targetNeed};
 }
+
+function buildCoursePlan({count,minutes,start,mode,target}) {
+  const first=new Date(start+'T12:00:00'), last=target?new Date(target+'T12:00:00'):null;
+  const span=last&&last>=first?Math.max(1,Math.round((last-first)/86400000)+1):null;
+  return Array.from({length:count},(_,i)=>{
+    const offset=mode==='every2'?i*2:mode==='weekly2'?Math.round(i*7/2):mode==='weekly3'?Math.round(i*7/3):mode==='deadline'&&span?Math.round(i*Math.max(0,span-1)/Math.max(1,count-1)):i;
+    const d=new Date(first);d.setDate(d.getDate()+offset);
+    return {id:uid(),number:i+1,date:d.toISOString().slice(0,10),minutes,done:false};
+  });
+}
+function personalNavButton(id,label,ic) {
+  const on=S.personalView===id;
+  return \`<button class="btn \${on?'primary':''}" data-action="personal-view" data-val="\${id}">\${icon(ic,17,on)}<span>\${label}</span></button>\`;
+}
+function renderPersonalHub() {
+  const tabs=\`<nav class="personal-tabs" aria-label="\${L('أقسام شخصي','Personal sections')}">\${personalNavButton('courses',L('الكورسات','Courses'),'book')}\${personalNavButton('fitness',L('الجيم والرياضة','Fitness & sports'),'activity')}\${personalNavButton('goals',L('الأهداف الشخصية','Personal goals'),'target')}\${personalNavButton('expenses',L('المصروف الشخصي','Personal expenses'),'wallet')}</nav>\`;
+  const body=S.personalView==='fitness'?renderFitness():S.personalView==='goals'?renderGoals():S.personalView==='expenses'?renderPersonalExpenses():renderCourses();
+  return \`<section class="personal-hub">\${tabs}<div class="personal-content">\${body}</div></section>\`;
+}
+function renderCourses() {
+  const active=S.courses.filter(c=>(c.lessons||[]).some(x=>!x.done)).length;
+  const total=S.courses.reduce((n,c)=>n+(c.lessons||[]).length,0);
+  const done=S.courses.reduce((n,c)=>n+(c.lessons||[]).filter(x=>x.done).length,0);
+  const cards=S.courses.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).map(c=>{
+    const lessons=Array.isArray(c.lessons)?c.lessons:[],completed=lessons.filter(x=>x.done).length,pct=lessons.length?Math.round(completed/lessons.length*100):0,next=lessons.find(x=>!x.done);
+    const hours=Math.round(lessons.reduce((n,x)=>n+Number(x.minutes||0),0)/60*10)/10;
+    const mode={daily:L('محاضرة كل يوم','One lecture daily'),every2:L('محاضرة كل يومين','One lecture every 2 days'),weekly2:L('مرتين أسبوعيًا','Twice a week'),weekly3:L('3 مرات أسبوعيًا','3 times a week'),deadline:L('إنهاء بتاريخ محدد','Finish by target date')}[c.planType]||'';
+    return \`<article class="personal-course card glass"><div class="personal-course-head"><div><h3>\${esc(c.name)}</h3><p class="muted small">\${mode} · \${lessons.length} \${L('محاضرة','lectures')}</p></div><button class="text-action danger" data-action="course-delete" data-id="\${esc(c.id)}">\${L('حذف','Delete')}</button></div><div class="course-progress-line"><strong>\${pct}%</strong><span>\${completed} / \${lessons.length} \${L('مكتمل','completed')}</span></div><div class="goal-progress"><i style="width:\${pct}%"></i></div><div class="course-meta"><span>\${L('إجمالي الدراسة','Total study time')}: \${hours} \${L('ساعة','hours')}</span><span>\${L('المتبقي','Remaining')}: \${Math.round(lessons.filter(x=>!x.done).reduce((n,x)=>n+Number(x.minutes||0),0)/60*10)/10} \${L('ساعة','hours')}</span></div>\${next?\`<p class="goal-insight">\${L('المحاضرة القادمة','Next lecture')}: \${next.number} · \${D.fmt(next.date,locale(),{weekday:'short',day:'numeric',month:'short'})}</p>\`:\`<p class="goal-insight">\${L('أحسنت! أنهيت الكورس.','Great! You completed this course.')}</p>\`}<details class="course-lessons"><summary>\${L('عرض خطة المحاضرات','View lecture plan')} (\${lessons.length})</summary><div class="course-lesson-list">\${lessons.map(x=>\`<label class="course-lesson \${x.done?'is-done':''}"><input type="checkbox" data-action="course-lesson-toggle" data-id="\${esc(c.id)}" data-lesson="\${esc(x.id)}" \${x.done?'checked':''}><span><b>\${L('محاضرة','Lecture')} \${x.number}</b><small>\${D.fmt(x.date,locale(),{weekday:'short',day:'numeric',month:'short'})} · \${x.minutes} \${L('دقيقة','min')}</small></span><em>\${x.done?L('مكتملة','Done'):L('مجدولة','Planned')}</em></label>\`).join('')}</div></details></article>\`;
+  }).join('');
+  return \`<div class="personal-section-head"><div><h2>\${L('الكورسات','Courses')}</h2><p class="muted">\${L('خطط وقتك، وزّع المحاضرات، وتابع تقدمك حتى إنهاء كل كورس.','Plan your study time, distribute lectures and track progress to completion.')}</p></div></div><div class="stats-grid personal-stats"><div class="card glass stat"><span>\${L('كورسات نشطة','Active courses')}</span><strong>\${active}</strong></div><div class="card glass stat"><span>\${L('محاضرات مكتملة','Completed lectures')}</span><strong>\${done}</strong></div><div class="card glass stat"><span>\${L('إجمالي المحاضرات','Total lectures')}</span><strong>\${total}</strong></div></div><section class="card glass"><h3>\${L('إضافة كورس وإنشاء خطة','Add a course and build a plan')}</h3><form class="entry-form course-create-form" data-action="save-course"><label class="lab">\${L('اسم الكورس','Course name')}<input class="input" name="name" maxlength="120" required></label><div class="form-grid"><label class="lab">\${L('عدد المحاضرات','Number of lectures')}<input class="input" name="count" type="number" min="1" max="1000" value="40" required></label><label class="lab">\${L('مدة المحاضرة بالدقائق','Lecture duration in minutes')}<input class="input" name="minutes" type="number" min="1" max="1440" value="60" required></label><label class="lab">\${L('تاريخ البداية','Start date')}<input class="input" name="startDate" type="date" value="\${D.todayISO()}" required></label><label class="lab">\${L('نظام الدراسة','Study schedule')}<select class="input" name="planType"><option value="daily">\${L('كل يوم','Every day')}</option><option value="every2">\${L('كل يومين','Every 2 days')}</option><option value="weekly2">\${L('مرتين أسبوعيًا','Twice a week')}</option><option value="weekly3">\${L('3 مرات أسبوعيًا','3 times a week')}</option><option value="deadline">\${L('إنهاء خلال مدة محددة','Finish by a target date')}</option></select></label><label class="lab">\${L('تاريخ الانتهاء المستهدف','Target finish date')}<input class="input" name="targetDate" type="date"></label></div><p class="muted small">\${L('سيتم توزيع المحاضرات تلقائيًا وحساب وقت الدراسة المتوقع حسب الخطة.','Lectures will be distributed automatically and estimated study time calculated from your plan.')}</p><button class="btn primary" type="submit">\${L('إنشاء خطة الكورس','Create course plan')}</button></form></section><div class="personal-course-list">\${cards||\`<div class="empty">\${L('لسه مفيش كورسات. أضف أول كورس لإنشاء خطتك.','No courses yet. Add your first course to create a plan.')}</div>\`}</div>\`;
+}
+function renderFitness() {
+  const rows=S.fitnessEntries.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0)),minutes=rows.reduce((n,x)=>n+Number(x.duration||0),0);
+  return \`<div class="personal-section-head"><div><h2>\${L('الجيم والرياضة','Fitness & sports')}</h2><p class="muted">\${L('سجّل التمرينات وتابع انتظامك ووقت نشاطك.','Log workouts and track consistency and activity time.')}</p></div></div><div class="stats-grid personal-stats"><div class="card glass stat"><span>\${L('مرات النشاط','Sessions')}</span><strong>\${rows.length}</strong></div><div class="card glass stat"><span>\${L('إجمالي الوقت','Total time')}</span><strong>\${Math.round(minutes/60*10)/10} \${L('ساعة','hours')}</strong></div></div><section class="card glass"><h3>\${L('تسجيل نشاط رياضي','Log a workout')}</h3><form class="entry-form" data-action="add-fitness-entry"><div class="form-grid"><label class="lab">\${L('النشاط','Activity')}<input class="input" name="activity" maxlength="100" required></label><label class="lab">\${L('المدة بالدقائق','Duration in minutes')}<input class="input" name="duration" type="number" min="1" max="1440" value="60" required></label><label class="lab">\${L('التاريخ','Date')}<input class="input" name="date" type="date" value="\${D.todayISO()}" required></label></div><label class="lab">\${L('ملاحظات','Notes')}<input class="input" name="notes" maxlength="300"></label><button class="btn primary" type="submit">\${L('حفظ النشاط','Save activity')}</button></form></section><section class="card glass"><h3>\${L('سجل التمارين','Workout history')}</h3>\${rows.length?\`<div class="fitness-list">\${rows.map(x=>\`<div class="fitness-row"><div><strong>\${esc(x.activity)}</strong><small>\${D.fmt(x.date,locale(),{weekday:'short',day:'numeric',month:'short'})} · \${x.duration} \${L('دقيقة','min')}\${x.notes?' · '+esc(x.notes):''}</small></div><button class="text-action danger" data-action="fitness-delete" data-id="\${esc(x.id)}">\${L('حذف','Delete')}</button></div>\`).join('')}</div>\`:\`<p class="muted">\${L('لا توجد أنشطة مسجلة حتى الآن.','No workouts logged yet.')}</p>\`}</section>\`;
+}
+
 function renderGoals() {
   const active=S.goals.filter(g=>goalCollected(g)<Math.max(0,Number(g.total)||0));
   const sorted=[...S.goals].sort((a,b)=>(Number(goalCollected(b)>=Number(b.total))-Number(goalCollected(a)>=Number(a.total)))||Number(b.updatedAt||0)-Number(a.updatedAt||0));
@@ -2797,6 +2832,7 @@ async function onClick(e) {
     case 'sb-group': { const id = el.dataset.id; if (S.sbClosed.has(id)) S.sbClosed.delete(id); else S.sbClosed.add(id); try { localStorage.setItem('wp1:sb-closed', JSON.stringify([...S.sbClosed])); } catch {} el.closest('.sb-group')?.classList.toggle('closed', S.sbClosed.has(id)); el.setAttribute('aria-expanded', String(!S.sbClosed.has(id))); const ic = el.querySelector('.ic'); if (ic) { ic.classList.remove('ph-folder', 'ph-folder-open'); ic.classList.add(S.sbClosed.has(id) ? 'ph-folder' : 'ph-folder-open'); } break; }
     case 'personal-view': S.personalView=v; render(); window.scrollTo(0,0); break;
     case 'course-lesson-toggle': { const course=S.courses.find(x=>x.id===el.dataset.id); if(course){const lesson=(course.lessons||[]).find(x=>x.id===el.dataset.lesson);if(lesson)await S.store.save('courses',{...course,lessons:course.lessons.map(x=>x.id===lesson.id?{...x,done:el.checked,completedAt:el.checked?Date.now():null}:x),updatedAt:Date.now()});} break; }
+    case 'course-delete': { const course=S.courses.find(x=>x.id===el.dataset.id); if(course&&confirm(L('حذف الكورس وخطته؟','Delete this course and its plan?'))) await S.store.remove('courses',course.id); break; }
     case 'fitness-delete': if(confirm(L('حذف سجل التمرين؟','Delete this workout entry?'))) await S.store.remove('fitnessEntries',el.dataset.id); break;
     case 'goal-expand': S.expandedGoalId=S.expandedGoalId===el.dataset.id?null:el.dataset.id; render(); break;
     case 'goal-payment-open': S.expandedGoalId=el.dataset.id; render(); setTimeout(()=>document.querySelector('.goal-inline-form[data-action="add-goal-payment"] input[name="amount"]')?.focus(),0); break;
