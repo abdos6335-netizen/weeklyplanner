@@ -626,3 +626,36 @@ html body .shell main .task .ring-c .ic { stroke-width: 2.6; }
   .appearance-device-tabs .seg { background: transparent !important; border: 1px solid var(--ph-line); border-radius: 999px; }
   .appearance-device-tabs .seg button[aria-pressed="true"] { color: var(--ph-accent) !important; background: transparent !important; box-shadow: inset 0 -2px 0 var(--ph-accent) !important; }
 }
+
+
+/* Personal hub — uses the existing WeeklyPlanner visual language. */
+.personal-hub{display:grid;gap:1rem;max-width:1080px;margin-inline:auto}
+.personal-tabs{display:flex;gap:.45rem;flex-wrap:wrap;padding:.25rem 0 .8rem;border-bottom:1px solid var(--line)}
+.personal-tabs .btn{display:inline-flex;align-items:center;gap:.45rem}
+.personal-content{display:grid;gap:1rem;min-width:0}
+.personal-section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem}
+.personal-section-head h2{margin:0 0 .25rem}
+.personal-section-head p{margin:0}
+.personal-course-list{display:grid;gap:.8rem}
+.personal-course{padding:1rem;display:grid;gap:.65rem}
+.personal-course-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.7rem}
+.personal-course-head h3{margin:0 0 .2rem}
+.personal-course-head p{margin:0}
+.course-progress-line{display:flex;justify-content:space-between;align-items:center;gap:.6rem;font-size:.82rem}
+.course-progress-line strong{font-variant-numeric:tabular-nums}
+.course-progress-line span,.course-meta{color:var(--text-2);font-size:.78rem}
+.course-meta{display:flex;gap:.45rem 1rem;flex-wrap:wrap}
+.course-lessons{border-top:1px solid var(--line);padding-top:.55rem}
+.course-lessons summary{cursor:pointer;font-size:.84rem;font-weight:600}
+.course-lesson-list{display:grid;gap:.25rem;margin-top:.5rem}
+.course-lesson{display:flex;align-items:center;gap:.6rem;padding:.5rem .2rem;border-bottom:1px solid var(--line);font-size:.82rem}
+.course-lesson>span{display:grid;gap:.12rem;flex:1;min-width:0}
+.course-lesson small{font-size:.72rem;color:var(--text-2)}
+.course-lesson em{font-size:.7rem;color:var(--text-2);font-style:normal}
+.course-lesson.is-done>span b{text-decoration:line-through;color:var(--text-2)}
+.course-create-form{display:grid;gap:.7rem}
+.fitness-list{display:grid;gap:.2rem}
+.fitness-row{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.65rem 0;border-bottom:1px solid var(--line)}
+.fitness-row>div{display:grid;gap:.15rem;min-width:0}
+.fitness-row small{font-size:.75rem;color:var(--text-2);overflow-wrap:anywhere}
+@media(max-width:600px){.personal-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.personal-tabs .btn{justify-content:center;white-space:nowrap}.personal-section-head{display:block}.course-meta{display:grid;gap:.25rem}.personal-course{padding:.8rem}}
