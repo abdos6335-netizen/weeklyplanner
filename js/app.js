@@ -2322,7 +2322,7 @@ function buildCoursePlan({count,minutes,start,mode,target,daysPerWeek=3,hoursPer
   const weeklyDays=Math.min(7,Math.max(1,Math.floor(Number(daysPerWeek)||3)));
   return Array.from({length:count},(_,i)=>{
     let offset;
-    if(mode==='flexible') { const lecturesPerDay=Math.max(1,Math.floor((Number(hoursPerDay)||1)*60/minutes)); const session=Math.floor(i/lecturesPerDay); offset=Math.floor(session/weeklyDays)*7+Math.round((session%weeklyDays)*7/weeklyDays); }
+    if(mode==='flexible') { const sessionsRequired=Math.max(1,Math.ceil(count*minutes/((Number(hoursPerDay)||1)*60))); const session=Math.min(sessionsRequired-1,Math.floor(i*sessionsRequired/count)); offset=Math.floor(session/weeklyDays)*7+Math.round((session%weeklyDays)*7/weeklyDays); }
     else if(mode==='deadline'&&span) offset=Math.round(i*Math.max(0,span-1)/Math.max(1,count-1));
     else offset=mode==='every2'?i*2:mode==='weekly2'?Math.round(i*7/2):mode==='weekly3'?Math.round(i*7/3):i;
     const d=new Date(first);d.setDate(d.getDate()+offset);
