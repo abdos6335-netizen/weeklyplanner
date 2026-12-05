@@ -373,7 +373,8 @@ html body .shell main .dashboard-task-summary::after {
   transform: scale(0); transition: transform .15s ease;
 }
 .check input:checked, .wa-pick:checked, .wa-sender input:checked, html body .shell main input[type=checkbox]:not(.switch input):checked {
-  background: var(--accent); border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 70%, var(--surface-2) 30%);
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--surface-2) 30%);
 }
 .check input:checked::after, .wa-pick:checked::after, .wa-sender input:checked::after, html body .shell main input[type=checkbox]:not(.switch input):checked::after { transform: scale(1); }
 .switch input[type=checkbox] { -webkit-appearance: none; appearance: none; }
