@@ -660,3 +660,27 @@ html body .shell main .task .ring-c .ic { stroke-width: 2.6; }
 .fitness-row>div{display:grid;gap:.15rem;min-width:0}
 .fitness-row small{font-size:.75rem;color:var(--text-2);overflow-wrap:anywhere}
 @media(max-width:600px){.personal-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.personal-tabs .btn{justify-content:center;white-space:nowrap}.personal-section-head{display:block}.course-meta{display:grid;gap:.25rem}.personal-course{padding:.8rem}}
+
+
+/* v6.10.5 — unify every checked checkbox with the active theme accent.
+   Keep the accent intentionally softened (70% accent + 30% surface). */
+html body .shell main input[type="checkbox"]:not(.switch input):checked,
+html body .shell main .check input:checked,
+html body .shell main .wa-pick:checked,
+html body .shell main .wa-sender input:checked {
+  background-color: color-mix(in srgb, var(--accent) 70%, var(--surface-2) 30%) !important;
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--surface-2) 30%) !important;
+  accent-color: color-mix(in srgb, var(--accent) 70%, var(--surface-2) 30%) !important;
+}
+/* Completed course lectures use the same shared checkbox treatment. */
+html body .shell main .course-lesson input[type="checkbox"]:checked {
+  background-color: color-mix(in srgb, var(--accent) 70%, var(--surface-2) 30%) !important;
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--surface-2) 30%) !important;
+}
+/* Personal-goal phase checkboxes have a custom dot rather than the shared tick. */
+html body .shell main .goal-phase input[type="checkbox"]:checked {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--surface-2) 30%) !important;
+}
+html body .shell main .goal-phase input[type="checkbox"]:checked::before {
+  background: color-mix(in srgb, var(--accent) 70%, var(--surface-2) 30%) !important;
+}
