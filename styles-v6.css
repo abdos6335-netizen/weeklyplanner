@@ -715,3 +715,11 @@ html body .shell main .goal-phase input[type="checkbox"]:checked::before {
 .course-stage-form .input,.course-topic-form .input{min-width:0}
 .course-stage button:disabled{opacity:.35;pointer-events:none}
 @media(max-width:600px){.course-topic{grid-template-columns:minmax(0,1fr)}.course-topic-tools{grid-column:1/-1;padding-inline-start:1.6rem}.course-topic-form{grid-template-columns:1fr}.course-topic-form input:first-child{grid-column:auto}.course-stage-form{grid-template-columns:1fr auto}}
+
+/* Unified course syllabus import and preview */
+.course-syllabus-import{display:grid;gap:.55rem;padding:.8rem;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--surface) 55%,transparent)}
+.course-import-head{display:flex;align-items:center;justify-content:space-between;gap:.7rem}
+.course-syllabus-preview{display:grid;gap:.45rem;max-height:260px;overflow:auto;padding:.65rem;border-radius:12px;background:var(--surface-2);font-size:.8rem}
+.syllabus-preview-stage{display:grid;gap:.2rem;padding:.4rem 0;border-top:1px solid var(--line)}
+.syllabus-preview-stage ul{margin:.1rem 0;padding-inline-start:1.3rem;color:var(--text-2)}
+.syllabus-preview-stage li{padding:.08rem 0;overflow-wrap:anywhere}
