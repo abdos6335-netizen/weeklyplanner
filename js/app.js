@@ -3288,9 +3288,8 @@ function onChange(e) {
   const el = e.target;
   if(el?.id==='course-syllabus-file'){const file=el.files?.[0];if(!file)return;if(!/\.(txt|md|csv)$/i.test(file.name)){toast(L('ارفع ملف TXT أو MD أو CSV فقط.','Upload a TXT, MD or CSV file.'));el.value='';return;}file.text().then(value=>{const field=$('#course-syllabus');if(field){field.value=value;previewCourseSyllabus();toast(L('تم تحميل المنهج. راجع المعاينة قبل الحفظ.','Syllabus loaded. Review the preview before saving.'));}}).catch(()=>toast(L('تعذر قراءة الملف.','Could not read the file.')));return;}
   if (el.id === 'course-target-date') {
-    const flexible=!el.value,hours=$('#course-hours-field'),days=$('#course-days-field');
+    const flexible=!el.value,hours=$('#course-hours-field');
     if(hours) hours.hidden=!flexible;
-    if(days) days.hidden=!flexible;
     return;
   }
   if (el.id === 'pe-kind') {
