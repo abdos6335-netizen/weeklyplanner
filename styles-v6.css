@@ -462,6 +462,10 @@ html body .shell main .task .ring-c .ic { stroke-width: 2.6; }
 @media(prefers-reduced-motion:reduce){.goal-phase input[type="checkbox"]::before{transition:none}}
 
 
+/* Preserve desktop/tablet rail decoration and keep the mobile-only restore control hidden. */
+.rail-word { display: none; }
+.rail-show { display: none; }
+
 /* Restore the pre-v6.9 responsive mobile layout: keep the shared app structure and the existing bottom navigation. */
 @media (max-width: 599px) { .rail-show { display: none !important; } }
 
